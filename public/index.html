@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>План-конспект · генератор</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f3f4f6; color: #1f2937;
+    font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+  header {
+    background: #111827; color: #f9fafb; padding: 18px 24px;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: #9ca3af; font-size: 13px; }
+  main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+  .card {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  textarea {
+    width: 100%; min-height: 420px; resize: vertical; padding: 12px;
+    font: 13px/1.55 Consolas, Menlo, monospace;
+    border: 1px solid #d1d5db; border-radius: 8px; background: #fafafa;
+  }
+  textarea:focus { outline: 2px solid #2563eb; border-color: transparent; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  button {
+    border: none; border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer;
+  }
+  .primary { background: #2563eb; color: #fff; }
+  .primary:hover { background: #1d4ed8; }
+  .ghost { background: #e5e7eb; color: #111827; }
+  .ghost:hover { background: #d1d5db; }
+  #status { margin-left: auto; font-size: 13px; color: #6b7280; }
+  #status.ok { color: #16a34a; }
+  #status.err { color: #dc2626; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: #2563eb; font-size: 13px; }
+  .hint { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; color: #1e40af; }
+  code { background: #eef2f7; padding: 1px 5px; border-radius: 4px; }
+  pre.example {
+    font: 12px/1.5 Consolas, Menlo, monospace; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;
+    overflow: auto; white-space: pre; margin: 0;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Генератор план-конспектов</h1>
+  <p>Вставь содержимое config.txt — получишь готовый .docx</p>
+</header>
+<main>
+  <div class="card">
+    <div class="toolbar">
+      <button class="primary" id="go">Сгенерировать .docx</button>
+      <button class="ghost" id="sample">Заполнить пример</button>
+      <button class="ghost" id="clear">Очистить</button>
+      <span id="status"></span>
+    </div>
+    <textarea id="cfg" placeholder="subject=по тактической подготовке&#10;squad=бпла&#10;themeNum=1&#10;..."></textarea>
+    <details>
+      <summary>Формат конфига</summary>
+      <div style="margin-top:10px">
+        <p class="hint">Строки <code>ключ=значение</code>, по одному на строку. Строки <code>#</code> игнорируются.
+        Обязательные: <code>subject</code>, <code>theme</code>, <code>lesson</code>, <code>totalMin</code>,
+        <code>q1</code>, <code>q2</code>… и тексты <code>q1text</code>, <code>q2text</code>…
+        Подразделение: <code>squad=бпла</code> или <code>squad=буис</code>.</p>
+        <pre class="example" id="ex"></pre>
+      </div>
+    </details>
+  </div>
+</main>
+<script>
+  const SAMPLE = [
+    "subject=по тактической подготовке",
+    "squad=бпла",
+    "themeNum=1",
+    "lessonNum=2",
+    "theme=Общие сведения о зенитно-ракетных войсках ВКС",
+    "lesson=Назначение зенитно-ракетных войск ВКС",
+    "goal=Сформировать знания о назначении.",
+    "totalMin=50",
+    "q1=Первый учебный вопрос",
+    "q1text=Текст первого вопроса.",
+    "q2=Второй учебный вопрос",
+    "q2text=Текст второго вопроса.",
+    "introText=Вводная часть.",
+    "finalText=Заключительная часть.",
+    "approver=Беленков",
+    "creator=Табаров",
+    "approveDate=«___» июня 2026 г.",
+    "filename=ТактП 1.2 03.06.2026.docx",
+  ].join("\n");
+
+  const ta = document.getElementById("cfg");
+  const status = document.getElementById("status");
+  document.getElementById("ex").textContent = SAMPLE;
+
+  document.getElementById("sample").onclick = () => { ta.value = SAMPLE; setStatus("", ""); };
+  document.getElementById("clear").onclick = () => { ta.value = ""; setStatus("", ""); };
+
+  function setStatus(text, cls) { status.textContent = text; status.className = cls || ""; }
+
+  document.getElementById("go").onclick = async () => {
+    const text = ta.value;
+    if (!text.trim()) { setStatus("Пусто — впиши конфиг", "err"); return; }
+    setStatus("Генерация…", "");
+    try {
+      const r = await fetch("/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) {
+        const t = await r.text();
+        setStatus(t || ("Ошибка " + r.status), "err");
+        return;
+      }
+      const cd = r.headers.get("Content-Disposition");
+      let fn = "plan-konspekt.docx";
+      const m = cd && cd.match(/filename\*=UTF-8''([^;]+)/);
+      if (m) fn = decodeURIComponent(m[1]);
+      const blob = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fn;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setStatus("Готово: " + fn, "ok");
+    } catch (e) {
+      setStatus("Сетевая ошибка: " + e.message, "err");
+    }
+  };
+</script>
+</body>
+</html>

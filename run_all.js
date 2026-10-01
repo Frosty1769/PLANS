@@ -65,7 +65,7 @@ function readCfg(file) {
     try {
       const { cfg } = readCfg(full);
       const out = await build(cfg);
-      console.log(`[OK]   ${f} → ${out}`);
+      console.log(`[OK]   ${f} → ${out.filename}`);
       ok++;
     } catch (err) {
       console.error(`[FAIL] ${f}: ${err.message}`);

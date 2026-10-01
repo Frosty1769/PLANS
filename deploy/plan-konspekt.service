@@ -1,0 +1,17 @@
+# План-конспект веб-сервис
+[Unit]
+Description=Plan-konspekt generation web service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/plan-konspekt
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+Environment=PORT=4000
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

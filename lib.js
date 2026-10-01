@@ -1,9 +1,19 @@
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
-const CFG = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
-const SKILL = path.join(CFG, "gigatool", "skills", "word");
-const docx = require(path.join(SKILL, "vendor", "docx.bundle.cjs"));
+
+// Приоритет: локальный vendor/ в проекте → DOTOOL_DOCX_BUNDLE → скилл word.
+// Так lib.js автономно работает на VPS без ~/.config.
+function resolveDocxBundle() {
+  const local = path.join(__dirname, "vendor", "docx.bundle.cjs");
+  if (fs.existsSync(local)) return local;
+  if (process.env.DOTOOL_DOCX_BUNDLE && fs.existsSync(process.env.DOTOOL_DOCX_BUNDLE)) {
+    return process.env.DOTOOL_DOCX_BUNDLE;
+  }
+  const CFG = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  return path.join(CFG, "gigatool", "skills", "word", "vendor", "docx.bundle.cjs");
+}
+const docx = require(resolveDocxBundle());
 
 const SQUAD = {
   "бпла": "роты (противодействия БпЛА)",
@@ -86,6 +96,54 @@ function contentCol(lines, w) {
 }
 function traineesCol(text, w) {
   return cell([par([rt(text)], { align: AlignmentType.CENTER })], w, { va: VerticalAlign.CENTER });
+}
+
+// Парсинг текста конфига («ключ=значение», вопросы q1=, тексты q1text=, подразделение squad=).
+// Возвращает { kv, cfg }. То же, что чтение in.txt в run_all.js/vpi_20min.js.
+function parseCfgText(text) {
+  const lines = String(text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"));
+
+  const kv = {};
+  for (const line of lines) {
+    const idx = line.indexOf("=");
+    if (idx === -1) continue;
+    const key = line.slice(0, idx).trim();
+    const val = line.slice(idx + 1).trim();
+    if (key) kv[key] = val;
+  }
+
+  const questions = [];
+  const questionTexts = [];
+  for (let n = 1; kv["q" + n] !== undefined; n++) {
+    questions.push(kv["q" + n]);
+    questionTexts.push(kv["q" + n + "text"] || "");
+  }
+
+  return {
+    kv,
+    cfg: {
+      subject: kv.subject,
+      dateTitle: kv.dateTitle,
+      themeNum: parseInt(kv.themeNum, 10),
+      lessonNum: parseInt(kv.lessonNum, 10),
+      theme: kv.theme,
+      lesson: kv.lesson,
+      goal: kv.goal,
+      questions,
+      questionTexts,
+      totalMin: parseInt(kv.totalMin, 10),
+      introText: kv.introText,
+      finalText: kv.finalText,
+      approver: kv.approver || "Беленков",
+      creator: kv.creator || "Табаров",
+      approveDate: kv.approveDate,
+      squad: kv.squad || "бпла",
+      filename: kv.filename,
+    },
+  };
 }
 
 // Время на учебный вопрос: (всего − вводная 5 − заключительная 5) / число вопросов.
@@ -234,9 +292,12 @@ async function build(cfg) {
   });
 
   const buf = await Packer.toBuffer(doc);
-  fs.writeFileSync(cfg.filename, buf);
-  console.log("wrote " + cfg.filename);
-  return cfg.filename;
+  const outPath = cfg.filename;
+  if (cfg.writeToDisk !== false) {
+    fs.writeFileSync(outPath, buf);
+    console.log("wrote " + outPath);
+  }
+  return { filename: outPath, buffer: buf };
 }
 
-module.exports = { build, FONT };
+module.exports = { build, parseCfgText, FONT };
