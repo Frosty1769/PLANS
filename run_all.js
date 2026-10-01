@@ -52,7 +52,8 @@ function readCfg(file) {
     approver: kv.approver || "Беленков",
     creator: kv.creator || "Табаров",
     approveDate: kv.approveDate,
-    filename: __dirname + "/build/" + path.parse(file).name + ".docx",
+    filename: __dirname + "/OUT/" + kv.filename + ".docx",
+    squad: kv.squad || "бпла"
   };
   return { file, cfg };
 }

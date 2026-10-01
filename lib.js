@@ -5,18 +5,30 @@ const CFG = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
 const SKILL = path.join(CFG, "gigatool", "skills", "word");
 const docx = require(path.join(SKILL, "vendor", "docx.bundle.cjs"));
 
+const SQUAD = {
+  "бпла": "роты (противодействия БпЛА)",
+  "буис": "батареи управления (и связи)"
+}
+
 const CREATOR = {
   "Беленков": { post: "Врио командира роты (противодействия БпЛА)", rank: "старший лейтенант", name: "Е. Беленков" },
   "Петайкин": { post: "Старшина роты (противодействия БпЛА)", rank: "прапорщик", name: "Д. Петайкин" },
   "Павлов": { post: "Начальник группы боевого управления роты (противодействия БпЛА)", rank: "старший лейтенант", name: "И. Павлов" },
   "Табаров": { post: "Заместитель командира роты (противодействия БпЛА) по ВПР", rank: "лейтенант", name: "Б. Табаров" },
-  "Яблоков": { post: "Командир взвода (противодействия БпЛА) роты (противодействия БпЛА)", rank: "прапорщик", name: "К. Яблоков" },
-  "Ермолаев": { post: "Командир взвода (противодействия БпЛА) роты (противодействия БпЛА)", rank: "прапорщик", name: "Е. Ермолаев" },
+  "Яблоков": { post: "Командир взвода (противодействия БпЛА)", post2: " роты(противодействия БпЛА)", rank: "прапорщик", name: "К. Яблоков" },
+  "Ермолаев": { post: "Командир взвода (противодействия БпЛА)", post2: " роты(противодействия БпЛА)", rank: "прапорщик", name: "Е. Ермолаев" },
+  "Бадалов_К": { post: "Врио командира батареи управления (и связи)", rank: "старший лейтенант", name: "А. Бадалов" },
+  "Бадалов_З": { post: "Заместитель командира батареи управления (и связи) по ВПР", rank: "старший лейтенант", name: "А. Бадалов" },
+  "Караблин": { post: "Врио командир батареи управления (и связи)", rank: "старший лейтенант", name: "Р. Караблин" },
+  "Трофимов": { post: "Старшина батареи управления (и связи)", rank: "прапорщик", name: "А. Трофимов" },
 }
 
 const APPROVER = {
   "Беленков": { post: "Врио командира роты (противодействия БпЛА)", rank: "старший лейтенант", name: "Е. Беленков" },
   "Буянов": { post: "Командир роты (противодействия БпЛА)", rank: "старший лейтенант", name: "А. Буянов" },
+  "Бадалов_К": { post: "Врио командир батареи управления (и связи)", rank: "старший лейтенант", name: "А. Бадалов" },
+  "Бадалов_З": { post: "Заместитель командира батареи управления (и связи)", rank: "старший лейтенант", name: "А. Бадалов" },
+  "Караблин": { post: "Врио командир батареи управления (и связи)", rank: "старший лейтенант", name: "Р. Караблин" },
 }
 
 
@@ -114,7 +126,7 @@ async function build(cfg) {
 
   children.push(par([r("ПЛАН-КОНСПЕКТ", { size: BIG, bold: true })], { align: AlignmentType.CENTER }));
   children.push(par([r("проведения занятия " + cfg.subject + " ", { bold: true })], { align: AlignmentType.CENTER }));
-  children.push(par([r("с личным составом роты (противодействия БпЛА)", { bold: true })], { align: AlignmentType.CENTER }));
+  children.push(par([r("с личным составом " + SQUAD[cfg.squad], { bold: true })], { align: AlignmentType.CENTER }));
   children.push(par([r(cfg.dateTitle)], { align: AlignmentType.CENTER }));
 
   children.push(par([r("")]));
@@ -189,6 +201,7 @@ async function build(cfg) {
   children.push(par([r("")]));
 
   children.push(par([r(CREATOR[cfg.creator].post)], { align: AlignmentType.CENTER }));
+  CREATOR[cfg.creator].post2 && children.push(par([r(CREATOR[cfg.creator].post2)], { align: AlignmentType.CENTER }));
   children.push(par([r(CREATOR[cfg.creator].rank)], { align: AlignmentType.CENTER }));
   children.push(par([r(CREATOR[cfg.creator].name)], { align: AlignmentType.RIGHT }));
   children.push(par([r(cfg.approveDate)]));
